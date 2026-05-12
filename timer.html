@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Corner Timer</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #f5f5f7;
+  color: #1d1d1f;
+  min-height: 100vh;
+  padding: 2.5rem 1rem;
+}
+
+#app { max-width: 560px; margin: 0 auto; }
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tagline {
+  font-size: 0.8125rem;
+  color: #86868b;
+  margin-top: 3px;
+  margin-bottom: 1.75rem;
+}
+
+.card {
+  background: #fff;
+  border-radius: 14px;
+  padding: 1.25rem;
+  margin-bottom: 0.75rem;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 12px rgba(0,0,0,0.04);
+}
+
+.card-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #86868b;
+  margin-bottom: 0.875rem;
+}
+
+.agenda-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  animation: slideDown 0.18s ease;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.item-num {
+  font-size: 0.75rem;
+  color: #c7c7cc;
+  width: 18px;
+  text-align: right;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+input[type="text"] {
+  font-size: 0.875rem;
+  font-family: inherit;
+  border: 1.5px solid #e0e0e5;
+  border-radius: 8px;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+  background: #fafafa;
+  color: #1d1d1f;
+}
+
+input[type="text"]:focus { border-color: #0071e3; background: #fff; }
+input[type="text"]::placeholder { color: #bbb; }
+
+.name-input { flex: 1; min-width: 0; }
+.dur-input  { width: 74px; text-align: center; }
+
+.rm-btn {
+  width: 28px; height: 28px;
+  flex-shrink: 0;
+  background: none; border: none; border-radius: 6px;
+  color: #c7c7cc; cursor: pointer; font-size: 17px;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.12s, color 0.12s;
+}
+.rm-btn:hover { background: #fee2e2; color: #ef4444; }
+
+.add-row-btn {
+  width: 100%; margin-top: 4px; padding: 7px;
+  border: 1.5px dashed #d1d1d6; border-radius: 8px;
+  background: none; color: #86868b;
+  font-size: 0.8125rem; font-family: inherit; cursor: pointer;
+  transition: all 0.15s;
+}
+.add-row-btn:hover { border-color: #0071e3; color: #0071e3; background: #f0f7ff; }
+
+.pin-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 13px;
+  background: #0071e3; color: #fff; border: none; border-radius: 10px;
+  font-size: 0.9375rem; font-weight: 600; font-family: inherit; cursor: pointer;
+  transition: background 0.15s;
+}
+.pin-btn:hover  { background: #0077ed; }
+.pin-btn:active { background: #0068d0; }
+.pin-btn.live   { background: #1c9e5c; }
+.pin-btn.live:hover { background: #18904f; }
+.pin-btn:disabled { background: #d1d1d6; cursor: not-allowed; }
+
+.btn-sub {
+  font-size: 0.75rem; color: #86868b;
+  text-align: center; margin-top: 8px;
+}
+
+.unsupported {
+  background: #fff8e1; border: 1px solid #ffe082; border-radius: 8px;
+  padding: 10px 12px; font-size: 0.8125rem; color: #7d5a00;
+  margin-top: 10px; display: none;
+}
+
+.status-bar {
+  background: #f0faf4; border: 1px solid #bbf0d6; border-radius: 10px;
+  padding: 12px 14px; display: none;
+}
+.status-bar.live { display: flex; align-items: center; gap: 10px; }
+
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #1c9e5c; flex-shrink: 0;
+  animation: blink 1.4s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.status-text { font-size: 0.875rem; color: #1d5c3a; min-width: 0; overflow: hidden; flex: 1; }
+.status-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-meta { font-size: 0.75rem; color: #4a9b6f; margin-top: 2px; }
+
+.keys-hint {
+  font-size: 0.75rem; color: #9ca3af;
+  margin-top: 0.75rem; line-height: 1.8;
+  text-align: center;
+}
+kbd {
+  display: inline-block; padding: 1px 5px;
+  border: 1px solid #d1d1d6; border-radius: 4px;
+  font-size: 0.6875rem; background: #f5f5f7;
+  color: #1d1d1f; font-family: inherit;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+    </svg>
+    Corner Timer
+  </h1>
+  <p class="tagline">Pin as a floating overlay — stays visible during screen sharing</p>
+
+  <div class="card">
+    <div class="card-label">Agenda Items</div>
+    <div id="agenda"></div>
+    <button class="add-row-btn" id="add-btn">+ Add item</button>
+  </div>
+
+  <div class="card">
+    <button class="pin-btn" id="pin-btn">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+        <path d="M9.828.722a.5.5 0 0 1 .354.146l4.95 4.95a.5.5 0 0 1 0 .707c-.48.48-1.072.588-1.503.588-.177 0-.335-.018-.46-.039l-3.134 3.134a5.927 5.927 0 0 1 .16 1.013c.046.702-.032 1.687-.72 2.375a.5.5 0 0 1-.707 0l-2.829-2.828-3.182 3.182c-.195.195-1.219.902-1.414.707-.195-.195.512-1.22.707-1.414l3.182-3.182-2.828-2.829a.5.5 0 0 1 0-.707c.688-.688 1.673-.767 2.375-.72a5.922 5.922 0 0 1 1.013.16l3.134-3.133a2.772 2.772 0 0 1-.04-.461c0-.43.108-1.022.589-1.503a.5.5 0 0 1 .353-.146z"/>
+      </svg>
+      Pin Timer
+    </button>
+    <p class="btn-sub" id="btn-sub">Opens a floating window that stays on top during screen sharing</p>
+    <div class="unsupported" id="unsupported">
+      ⚠ Document Picture-in-Picture requires Chrome 116+ or Edge 116+. Not available in this browser.
+    </div>
+  </div>
+
+  <div class="status-bar" id="status-bar">
+    <div class="live-dot"></div>
+    <div class="status-text">
+      <div class="status-name" id="s-name"></div>
+      <div class="status-meta" id="s-meta"></div>
+    </div>
+  </div>
+
+  <p class="keys-hint" id="keys-hint" style="display:none">
+    When the pinned window is focused &nbsp;·&nbsp;
+    <kbd>→</kbd> next item &nbsp;
+    <kbd>←</kbd> previous &nbsp;
+    <kbd>Space</kbd> next item &nbsp;
+    <kbd>R</kbd> restart item timer
+  </p>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+const state = {
+  items: [
+    { name: 'Welcome & Introductions', duration: 300 },
+    { name: 'Main Presentation', duration: 900 },
+    { name: 'Q&A', duration: 600 },
+  ],
+  currentIndex: 0,
+  itemStartTime: null,
+  meetingStartTime: null,
+  overtimeAlertDone: false,
+  running: false,
+  pipWindow: null,
+  interval: null,
+};
+
+// Cached refs to elements inside the PiP document
+let pe = {};
+
+// ─── Duration helpers ─────────────────────────────────────────────────────────
+function parseDuration(str) {
+  if (!str) return 0;
+  str = str.trim().toLowerCase();
+  if (/^\d+:\d+(:\d+)?$/.test(str)) {
+    const p = str.split(':').map(Number);
+    return p.length === 3 ? p[0]*3600 + p[1]*60 + p[2] : p[0]*60 + p[1];
+  }
+  let t = 0;
+  const h = str.match(/(\d+(?:\.\d+)?)h/);   if (h) t += parseFloat(h[1]) * 3600;
+  const m = str.match(/(\d+(?:\.\d+)?)m(?!s)/); if (m) t += parseFloat(m[1]) * 60;
+  const s = str.match(/(\d+(?:\.\d+)?)s/);   if (s) t += parseFloat(s[1]);
+  if (!h && !m && !s) { const n = parseFloat(str); if (!isNaN(n)) t = n * 60; }
+  return Math.round(t);
+}
+
+function durToStr(sec) {
+  if (!sec) return '';
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return s ? `${m}m${s}s` : `${m}m`;
+}
+
+function fmtElapsed(sec) {
+  const neg = sec < 0;
+  const abs = Math.abs(sec);
+  const h = Math.floor(abs / 3600);
+  const m = Math.floor((abs % 3600) / 60);
+  const s = Math.floor(abs % 60);
+  const pad = n => String(n).padStart(2, '0');
+  const t = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  return neg ? `-${t}` : t;
+}
+
+function fmtClock(d) {
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+// ─── Agenda UI ────────────────────────────────────────────────────────────────
+function renderAgenda() {
+  const el = document.getElementById('agenda');
+  el.innerHTML = '';
+  state.items.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'agenda-item';
+
+    const num = document.createElement('span');
+    num.className = 'item-num';
+    num.textContent = `${i + 1}.`;
+
+    const nameIn = document.createElement('input');
+    nameIn.type = 'text';
+    nameIn.className = 'name-input';
+    nameIn.placeholder = 'Item name…';
+    nameIn.value = item.name;
+    nameIn.addEventListener('input', () => { state.items[i].name = nameIn.value; });
+
+    const durIn = document.createElement('input');
+    durIn.type = 'text';
+    durIn.className = 'dur-input';
+    durIn.placeholder = '15m';
+    durIn.title = 'Duration — e.g. 15m, 1h30m, 1:30, 90s';
+    durIn.value = durToStr(item.duration);
+    durIn.addEventListener('change', () => {
+      state.items[i].duration = parseDuration(durIn.value);
+      durIn.value = durToStr(state.items[i].duration);
+    });
+
+    const rm = document.createElement('button');
+    rm.className = 'rm-btn';
+    rm.title = 'Remove';
+    rm.innerHTML = '&times;';
+    rm.addEventListener('click', () => {
+      state.items.splice(i, 1);
+      if (state.currentIndex >= state.items.length)
+        state.currentIndex = Math.max(0, state.items.length - 1);
+      renderAgenda();
+    });
+
+    row.append(num, nameIn, durIn, rm);
+    el.appendChild(row);
+  });
+}
+
+document.getElementById('add-btn').addEventListener('click', () => {
+  state.items.push({ name: '', duration: 0 });
+  renderAgenda();
+  document.querySelectorAll('.name-input').item(state.items.length - 1)?.focus();
+});
+
+// ─── Navigation ───────────────────────────────────────────────────────────────
+function goNext() {
+  if (state.currentIndex < state.items.length - 1) {
+    state.currentIndex++;
+    state.itemStartTime = Date.now();
+    state.overtimeAlertDone = false;
+    updateDisplays();
+  }
+}
+
+function goPrev() {
+  if (state.currentIndex > 0) {
+    state.currentIndex--;
+    state.itemStartTime = Date.now();
+    state.overtimeAlertDone = false;
+    updateDisplays();
+  }
+}
+
+function restartItem() {
+  state.itemStartTime = Date.now();
+  state.overtimeAlertDone = false;
+  updateDisplays();
+}
+
+// ─── Display updates ──────────────────────────────────────────────────────────
+function updateDisplays() {
+  updateStatusBar();
+  updatePip();
+}
+
+function updateStatusBar() {
+  const bar = document.getElementById('status-bar');
+  if (!state.running) { bar.classList.remove('live'); return; }
+  bar.classList.add('live');
+  const item = state.items[state.currentIndex];
+  if (!item) return;
+  const elapsed = Math.floor((Date.now() - state.itemStartTime) / 1000);
+  document.getElementById('s-name').textContent = item.name || '(unnamed item)';
+  document.getElementById('s-meta').textContent =
+    `${fmtElapsed(elapsed)} elapsed` +
+    (item.duration ? ` / ${fmtElapsed(item.duration)} total` : '') +
+    ` · Item ${state.currentIndex + 1} of ${state.items.length}`;
+}
+
+function playDing() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const t = ctx.currentTime;
+    [880, 1100].forEach((freq, i) => {
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const s = t + i * 0.2;
+      gain.gain.setValueAtTime(0.001, s);
+      gain.gain.linearRampToValueAtTime(0.32, s + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, s + 0.9);
+      osc.start(s);
+      osc.stop(s + 0.9);
+    });
+    setTimeout(() => ctx.close(), 2500);
+  } catch (e) {}
+}
+
+function updatePip() {
+  if (!state.running || !state.pipWindow || state.pipWindow.closed || !pe.name) return;
+  const item = state.items[state.currentIndex];
+  if (!item) return;
+
+  const elapsed  = (Date.now() - state.itemStartTime) / 1000;
+  const hasDur   = item.duration > 0;
+  const isOver   = hasDur && elapsed > item.duration;
+  const nextData = state.items[state.currentIndex + 1];
+
+  pe.name.textContent    = item.name || '(unnamed item)';
+  pe.clock.textContent   = fmtClock(new Date());
+  pe.elapsed.textContent = fmtElapsed(Math.floor(elapsed));
+  pe.allot.textContent   = hasDur ? `/ ${fmtElapsed(item.duration)}` : '';
+  pe.counter.textContent = `${state.currentIndex + 1} / ${state.items.length}`;
+  pe.nextUp.textContent  = nextData
+    ? `Up next: ${nextData.name || '(unnamed)'}`
+    : '— last item —';
+
+  if (hasDur) {
+    const pct = Math.min(elapsed / item.duration * 100, 100);
+    pe.bar.style.width      = pct + '%';
+    pe.bar.style.background = isOver ? '#ef4444' : '#6366f1';
+    pe.barTrack.style.display = '';
+  } else {
+    pe.barTrack.style.display = 'none';
+  }
+
+  pe.elapsed.style.color    = isOver ? '#ef4444' : '#f0f0f8';
+  pe.elapsed.style.fontSize = isOver ? '42px' : '26px';
+  pe.allot.style.color      = isOver ? '#ef4444' : '#555';
+
+  if (isOver) {
+    const ot = Math.floor(elapsed - item.duration);
+    pe.overtime.textContent = `⚠ ${fmtElapsed(ot)} over this item`;
+    pe.overtime.style.display = 'block';
+  } else {
+    pe.overtime.style.display = 'none';
+  }
+
+  // Trigger ding + flash on the first tick over time
+  if (isOver && !state.overtimeAlertDone) {
+    state.overtimeAlertDone = true;
+    playDing();
+    const body = pe.pipBody;
+    body.classList.remove('overtime-flash');
+    void body.offsetWidth; // force reflow to restart animation
+    body.classList.add('overtime-flash');
+  }
+
+  // Meeting-level stats
+  const prevAllocated = state.items.slice(0, state.currentIndex).reduce((a, i) => a + i.duration, 0);
+  const scheduleSlip  = (state.itemStartTime - state.meetingStartTime) / 1000 - prevAllocated;
+  const itemOverrun   = hasDur ? Math.max(0, elapsed - item.duration) : 0;
+  const meetingOverrun = scheduleSlip + itemOverrun;
+  const remainingSec  = state.items.slice(state.currentIndex + 1).reduce((a, i) => a + i.duration, 0);
+
+  if (meetingOverrun > 5) {
+    pe.mtgSlip.textContent = `+${fmtElapsed(Math.round(meetingOverrun))} behind`;
+    pe.mtgSlip.style.color = '#c94040';
+  } else if (meetingOverrun < -5) {
+    pe.mtgSlip.textContent = `${fmtElapsed(Math.round(-meetingOverrun))} ahead`;
+    pe.mtgSlip.style.color = '#3a8c5c';
+  } else {
+    pe.mtgSlip.textContent = 'on schedule';
+    pe.mtgSlip.style.color = '#4a4a62';
+  }
+
+  pe.remaining.textContent = remainingSec > 0 ? `${fmtElapsed(remainingSec)} left` : '—';
+}
+
+// ─── Picture-in-Picture ───────────────────────────────────────────────────────
+const PIP_CSS = `
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #0d0d14;
+  color: #f0f0f8;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  align-items: stretch;
+}
+
+#root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 10px;
+  gap: 3px;
+}
+
+#top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 3px;
+}
+
+#counter {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #6366f1;
+}
+
+#clock {
+  font-size: 22px;
+  font-weight: 600;
+  color: #c8c8e8;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+#name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ddddf0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+  margin-bottom: 2px;
+}
+
+#time-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+
+#elapsed {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  transition: color 0.25s, font-size 0.25s ease;
+}
+
+#allot {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  align-self: flex-end;
+  padding-bottom: 5px;
+  transition: color 0.25s;
+}
+
+#bar-track {
+  height: 3px;
+  background: #1e1e2c;
+  border-radius: 2px;
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+#bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 2px;
+  transition: width 0.2s linear, background 0.25s;
+}
+
+#overtime {
+  font-size: 11px;
+  font-weight: 600;
+  color: #ef4444;
+  display: none;
+}
+
+#meeting-stats {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  margin-top: 1px;
+}
+
+#remaining {
+  color: #3a3a52;
+}
+
+@keyframes overtimeFlash {
+  0%   { background-color: #0d0d14; }
+  8%   { background-color: #4a0808; }
+  22%  { background-color: #1c0606; }
+  40%  { background-color: #3a0808; }
+  60%  { background-color: #150404; }
+  100% { background-color: #0d0d14; }
+}
+
+body.overtime-flash {
+  animation: overtimeFlash 1.8s ease-out forwards;
+}
+
+#next-up {
+  font-size: 10px;
+  color: #383848;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: auto;
+}
+
+#nav-hints {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+.nh {
+  font-size: 10px;
+  color: #2a2a38;
+  user-select: none;
+}
+`;
+
+function buildPipContent(doc) {
+  const style = doc.createElement('style');
+  style.textContent = PIP_CSS;
+  doc.head.appendChild(style);
+
+  doc.body.innerHTML = `
+    <div id="root">
+      <div id="top-row">
+        <span id="counter">Item 1 / 1</span>
+        <span id="clock">—</span>
+      </div>
+      <div id="name">—</div>
+      <div id="time-row">
+        <span id="elapsed">0:00</span>
+        <span id="allot"></span>
+      </div>
+      <div id="bar-track"><div id="bar"></div></div>
+      <div id="overtime"></div>
+      <div id="meeting-stats">
+        <span id="mtg-slip"></span>
+        <span id="remaining"></span>
+      </div>
+      <div id="next-up"></div>
+      <div id="nav-hints">
+        <span class="nh">← prev</span>
+        <span class="nh">next →</span>
+      </div>
+    </div>
+  `;
+
+  pe = {
+    name:      doc.getElementById('name'),
+    clock:     doc.getElementById('clock'),
+    elapsed:   doc.getElementById('elapsed'),
+    allot:     doc.getElementById('allot'),
+    barTrack:  doc.getElementById('bar-track'),
+    bar:       doc.getElementById('bar'),
+    overtime:  doc.getElementById('overtime'),
+    counter:   doc.getElementById('counter'),
+    nextUp:    doc.getElementById('next-up'),
+    mtgSlip:   doc.getElementById('mtg-slip'),
+    remaining: doc.getElementById('remaining'),
+    pipBody:   doc.body,
+  };
+
+  doc.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ')  { e.preventDefault(); goNext(); }
+    if (e.key === 'ArrowLeft')                     { e.preventDefault(); goPrev(); }
+    if (e.key === 'r' || e.key === 'R')            { e.preventDefault(); restartItem(); }
+  });
+}
+
+async function openPip() {
+  if (!('documentPictureInPicture' in window)) {
+    document.getElementById('unsupported').style.display = 'block';
+    return;
+  }
+
+  const hasContent = state.items.some(i => i.name || i.duration > 0);
+  if (!hasContent) {
+    alert('Add at least one agenda item before pinning the timer.');
+    return;
+  }
+
+  try {
+    const pipWin = await window.documentPictureInPicture.requestWindow({
+      width: 310, height: 260,
+    });
+    state.pipWindow = pipWin;
+
+    buildPipContent(pipWin.document);
+
+    state.currentIndex = 0;
+    state.itemStartTime = Date.now();
+    state.meetingStartTime = Date.now();
+    state.overtimeAlertDone = false;
+    state.running = true;
+
+    updateDisplays();
+    state.interval = setInterval(updateDisplays, 200);
+
+    const pinBtn = document.getElementById('pin-btn');
+    pinBtn.innerHTML = `
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+      Stop Timer`;
+    pinBtn.classList.add('live');
+    document.getElementById('btn-sub').textContent = 'Timer is running — click to stop';
+    document.getElementById('keys-hint').style.display = '';
+
+    pipWin.addEventListener('pagehide', stopTimer);
+
+  } catch (err) {
+    if (err.name !== 'NotAllowedError') {
+      alert(`Could not open Picture-in-Picture: ${err.message}`);
+    }
+  }
+}
+
+function stopTimer() {
+  clearInterval(state.interval);
+  state.interval = null;
+  state.running  = false;
+  state.pipWindow = null;
+  pe = {};
+
+  const pinBtn = document.getElementById('pin-btn');
+  pinBtn.innerHTML = `
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M9.828.722a.5.5 0 0 1 .354.146l4.95 4.95a.5.5 0 0 1 0 .707c-.48.48-1.072.588-1.503.588-.177 0-.335-.018-.46-.039l-3.134 3.134a5.927 5.927 0 0 1 .16 1.013c.046.702-.032 1.687-.72 2.375a.5.5 0 0 1-.707 0l-2.829-2.828-3.182 3.182c-.195.195-1.219.902-1.414.707-.195-.195.512-1.22.707-1.414l3.182-3.182-2.828-2.829a.5.5 0 0 1 0-.707c.688-.688 1.673-.767 2.375-.72a5.922 5.922 0 0 1 1.013.16l3.134-3.133a2.772 2.772 0 0 1-.04-.461c0-.43.108-1.022.589-1.503a.5.5 0 0 1 .353-.146z"/>
+    </svg>
+    Pin Timer`;
+  pinBtn.classList.remove('live');
+  document.getElementById('btn-sub').textContent = 'Opens a floating window that stays on top during screen sharing';
+  document.getElementById('status-bar').classList.remove('live');
+  document.getElementById('keys-hint').style.display = 'none';
+}
+
+document.getElementById('pin-btn').addEventListener('click', () => {
+  if (state.running && state.pipWindow && !state.pipWindow.closed) {
+    state.pipWindow.close(); // triggers pagehide → stopTimer
+  } else {
+    openPip();
+  }
+});
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+if (!('documentPictureInPicture' in window)) {
+  document.getElementById('unsupported').style.display = 'block';
+  document.getElementById('pin-btn').disabled = true;
+}
+
+renderAgenda();
+</script>
+</body>
+</html>
